@@ -19,7 +19,7 @@ data/processed/*
 !data/raw/.gitkeep
 !data/processed/.gitkeep
 mlruns/
-models/
+/models/
 mlflow.db
 
 # segredos
