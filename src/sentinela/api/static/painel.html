@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sentinela · Painel do analista</title>
+<style>
+  :root {
+    --bg: #f4f5f7; --panel: #ffffff; --ink: #1d2433; --muted: #6b7385; --line: #e3e6ec;
+    --brand: #0f4c5c; --alto: #c0392b; --alto-bg: #fdecea; --medio: #b7791f; --medio-bg: #fdf3e1;
+    --baixo: #7f8c8d; --baixo-bg: #eef0f2; --ok: #1e7d4f; --ok-bg: #e5f4ec; --cripto: #4b3f72;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif; color: var(--ink); background: var(--bg); }
+  header { display: flex; align-items: center; gap: 24px; padding: 14px 24px; background: var(--brand); color: #fff; }
+  header h1 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: .2px; }
+  header h1 span { font-weight: 400; opacity: .75; }
+  header label { margin-left: auto; font-size: 13px; opacity: .9; }
+  header input { margin-left: 8px; padding: 6px 8px; border: 0; border-radius: 6px; font: inherit; color: var(--ink); }
+  .counters { display: flex; gap: 10px; }
+  .counter { padding: 4px 10px; border-radius: 999px; background: rgba(255,255,255,.14); font-size: 13px; }
+  main { display: grid; grid-template-columns: 360px 1fr; gap: 16px; padding: 16px 24px; height: calc(100vh - 60px); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+  #queue { overflow-y: auto; }
+  #queue h2, .section h2 { margin: 0; padding: 14px 16px 10px; font-size: 13px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); }
+  .alert { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 10px 16px; border-top: 1px solid var(--line); cursor: pointer; }
+  .alert:hover { background: #f8f9fb; }
+  .alert.active { background: #eaf3f5; box-shadow: inset 3px 0 0 var(--brand); }
+  .alert .id { font-weight: 600; }
+  .alert .why { grid-column: 1 / -1; color: var(--muted); font-size: 12.5px; }
+  .badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+  .badge.alto { color: var(--alto); background: var(--alto-bg); }
+  .badge.medio { color: var(--medio); background: var(--medio-bg); }
+  .badge.baixo { color: var(--baixo); background: var(--baixo-bg); }
+  .badge.ok { color: var(--ok); background: var(--ok-bg); }
+  .tag { margin-left: 6px; font-size: 11.5px; color: var(--alto); }
+  #detail { overflow-y: auto; display: flex; flex-direction: column; gap: 16px; }
+  .empty { margin: auto; color: var(--muted); text-align: center; }
+  .top { display: grid; grid-template-columns: 1fr 1.35fr; gap: 16px; }
+  .section { padding-bottom: 14px; }
+  .head { display: flex; align-items: baseline; gap: 12px; padding: 16px; }
+  .head h3 { margin: 0; font-size: 22px; }
+  .meter { height: 8px; margin: 0 16px 6px; border-radius: 99px; background: var(--baixo-bg); overflow: hidden; }
+  .meter div { height: 100%; border-radius: 99px; }
+  .small { padding: 0 16px; color: var(--muted); font-size: 12.5px; }
+  ul.reasons { margin: 0; padding: 0 16px 0 32px; }
+  ul.reasons li { margin: 6px 0; }
+  svg text { font: 11px "Segoe UI", system-ui, sans-serif; }
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; padding: 0 16px; font-size: 12px; color: var(--muted); }
+  .legend i { display: inline-block; width: 10px; height: 10px; margin-right: 4px; border-radius: 50%; vertical-align: -1px; }
+  button { padding: 8px 14px; border: 0; border-radius: 8px; background: var(--brand); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+  button:disabled { opacity: .6; cursor: wait; }
+  .report { padding: 0 20px 6px; }
+  .report h1 { font-size: 18px; } .report h2 { font-size: 15px; margin: 18px 0 6px; padding: 0; text-transform: none; letter-spacing: 0; color: var(--ink); } .report hr { border: 0; border-top: 1px solid var(--line); }
+  .problems { margin: 0 16px; padding: 10px 14px; border-radius: 8px; background: var(--medio-bg); color: #7a5312; font-size: 12.5px; }
+  .row { display: flex; align-items: center; gap: 10px; padding: 0 16px 10px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Sentinela <span>· Painel do analista</span></h1>
+  <div class="counters"><span class="counter" id="count-alto">–</span><span class="counter" id="count-medio">–</span></div>
+  <label>Momento da análise <input type="datetime-local" id="when"></label>
+</header>
+<main>
+  <section id="queue" class="card"><h2>Fila de alertas</h2><div id="alerts"></div></section>
+  <section id="detail"><div class="card empty" style="padding:40px">Escolha uma conta na fila para investigar.</div></section>
+</main>
+<script>
+const RISK = { alto: "alto", medio: "médio", baixo: "baixo" };
+const COLOR = { alto: "var(--alto)", medio: "var(--medio)", baixo: "var(--baixo)" };
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const brl = (v) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const pct = (v) => (v * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + "%";
+let current = null;
+
+async function api(path) {
+  const r = await fetch(path);
+  if (!r.ok) throw new Error((await r.json()).detail || r.statusText);
+  return r.json();
+}
+const at = () => encodeURIComponent($("when").value + ":00");
+
+async function loadQueue() {
+  $("alerts").innerHTML = '<p class="small" style="padding:12px 16px">Calculando a nota de todas as contas…</p>';
+  const data = await api(`/alerts?limit=40&at=${at()}`);
+  const counts = { alto: 0, medio: 0 };
+  data.alerts.forEach((a) => counts[a.risk]++);
+  $("count-alto").textContent = `${counts.alto} risco alto na fila`;
+  $("count-medio").textContent = `${counts.medio} risco médio`;
+  $("alerts").innerHTML = data.alerts.map((a) => `
+    <div class="alert" data-id="${a.account_id}">
+      <span class="id">Conta ${a.account_id}${a.med_claims_30d ? `<span class="tag">● ${a.med_claims_30d} MED</span>` : ""}</span>
+      <span class="badge ${a.risk}">${RISK[a.risk]} · ${a.score.toFixed(2).replace(".", ",")}</span>
+      <span class="why">${esc(a.top_reason || "")}</span>
+    </div>`).join("") || '<p class="small" style="padding:12px 16px">Nenhum alerta neste momento.</p>';
+  document.querySelectorAll(".alert").forEach((el) => el.onclick = () => openAccount(+el.dataset.id));
+  if (current) markActive(current);
+}
+
+function markActive(id) {
+  document.querySelectorAll(".alert").forEach((el) => el.classList.toggle("active", +el.dataset.id === id));
+}
+
+async function openAccount(id) {
+  current = id; markActive(id);
+  $("detail").innerHTML = '<div class="card empty" style="padding:40px">Carregando…</div>';
+  try {
+    const [risk, net] = await Promise.all([api(`/accounts/${id}/risk?at=${at()}`), api(`/accounts/${id}/network?at=${at()}`)]);
+    renderDetail(risk, net);
+  } catch (e) {
+    $("detail").innerHTML = `<div class="card empty" style="padding:40px">${esc(e.message)}</div>`;
+  }
+}
+
+function renderDetail(risk, net) {
+  const reasons = risk.reasons.length
+    ? `<ul class="reasons">${risk.reasons.map((r) => `<li>${esc(r.text)}</li>`).join("")}</ul>`
+    : '<p class="small">Sem sinais relevantes: conta tranquila.</p>';
+  $("detail").innerHTML = `
+    <div class="top">
+      <div class="card section">
+        <div class="head"><h3>Conta ${risk.account_id}</h3><span class="badge ${risk.risk}">risco ${RISK[risk.risk]}</span></div>
+        <div class="meter"><div style="width:${Math.max(2, risk.score * 100)}%;background:${COLOR[risk.risk]}"></div></div>
+        <p class="small">Nota ${risk.score.toFixed(2).replace(".", ",")} · calculada em ${risk.latency_ms.toLocaleString("pt-BR")} ms com os dados até o momento da análise</p>
+        <h2>Por que o Sentinela alertou</h2>${reasons}
+      </div>
+      <div class="card section">
+        <h2>Rede da conta nos últimos 30 dias</h2>
+        ${networkSvg(net)}
+        <div class="legend"><span><i style="background:var(--alto)"></i>risco alto</span><span><i style="background:var(--medio)"></i>médio</span>
+        <span><i style="background:var(--baixo)"></i>baixo</span><span><i style="background:var(--cripto);border-radius:2px"></i>corretora de cripto</span>
+        <span>– – mesmo celular</span><span>clique num vizinho para investigá-lo</span></div>
+      </div>
+    </div>
+    <div class="card section" id="case">
+      <h2>Dossiê do caso</h2>
+      <div class="row"><button id="make-case">Gerar dossiê com IA</button><span class="small" style="padding:0">Evidências numeradas, texto do Gemini e conferência automática dos números.</span></div>
+      <div id="case-body"></div>
+    </div>`;
+  $("make-case").onclick = () => loadCase(risk.account_id);
+  document.querySelectorAll("svg [data-node]").forEach((el) => el.onclick = () => openAccount(+el.dataset.node));
+}
+
+function networkSvg(net) {
+  const W = 560, H = 430, cx = 280, cy = 205, rx = 215, ry = 150;
+  const groups = { pagador: [], recebedor: [], aparelho: [] };
+  net.nodes.filter((n) => n.role !== "centro").forEach((n) => groups[n.role].push(n));
+  const pos = { [net.account_id]: [cx, cy] };
+  const radius = (id) => (id === net.account_id ? 16 : 10);
+  const arc = (list, a0, a1) => list.forEach((n, i) => {
+    const t = list.length === 1 ? (a0 + a1) / 2 : a0 + (a1 - a0) * i / (list.length - 1);
+    pos[n.id] = [cx + rx * Math.cos(t), cy + ry * Math.sin(t)];
+  });
+  arc(groups.pagador, Math.PI * 0.64, Math.PI * 1.36);
+  arc(groups.recebedor, -Math.PI * 0.36, Math.PI * 0.36);
+  groups.aparelho.forEach((n, i) => pos[n.id] = [cx + (i - (groups.aparelho.length - 1) / 2) * 64, H - 34]);
+  const maxAmount = Math.max(1, ...net.edges.map((e) => e.amount));
+  const edges = net.edges.map((e) => {
+    const [x1, y1] = pos[e.source], [x2, y2] = pos[e.target];
+    if (e.kind === "aparelho") return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#9aa3b2" stroke-dasharray="4 4"/>`;
+    // encurta a linha para a seta parar na borda do círculo de destino
+    const d = Math.hypot(x2 - x1, y2 - y1), k = (d - radius(e.target) - 3) / d;
+    const w = 1.2 + 4 * e.amount / maxAmount;
+    return `<line x1="${x1}" y1="${y1}" x2="${x1 + (x2 - x1) * k}" y2="${y1 + (y2 - y1) * k}" stroke="#b9c1cc" stroke-width="${w}" marker-end="url(#arrow)">
+      <title>${e.source} → ${e.target}: ${brl(e.amount)} em ${e.count} Pix</title></line>`;
+  }).join("");
+  const nodes = net.nodes.map((n) => {
+    const [x, y] = pos[n.id], center = n.role === "centro";
+    const fill = n.is_exchange ? "var(--cripto)" : COLOR[n.risk];
+    const shape = n.is_exchange
+      ? `<rect x="${x - 10}" y="${y - 10}" width="20" height="20" rx="3" fill="${fill}"/>`
+      : `<circle cx="${x}" cy="${y}" r="${radius(n.id)}" fill="${fill}" stroke="#fff" stroke-width="2"/>`;
+    const label = n.is_exchange ? `cripto ${n.id}` : n.id;
+    return `<g ${center ? "" : `data-node="${n.id}" style="cursor:pointer"`}>${shape}
+      <text x="${x}" y="${y + (center ? 31 : 24)}" text-anchor="middle" fill="#3b4252">${label}</text>
+      <title>Conta ${n.id} · ${n.is_exchange ? "corretora de cripto" : "risco " + RISK[n.risk] + " (" + n.score.toFixed(2) + ")"}</title></g>`;
+  }).join("");
+  const caption = `<text x="8" y="16" fill="#6b7385">← quem mandou dinheiro para ela</text>
+    <text x="${W - 8}" y="16" text-anchor="end" fill="#6b7385">para quem ela mandou →</text>
+    ${groups.aparelho.length ? `<text x="8" y="${H - 30}" fill="#6b7385">mesmo celular ↓</text>` : ""}`;
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Rede da conta">
+    <defs><marker id="arrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">
+    <path d="M0,0 L10,5 L0,10 z" fill="#98a2b3"/></marker></defs>${caption}${edges}${nodes}</svg>`;
+}
+
+async function loadCase(id) {
+  const btn = $("make-case");
+  btn.disabled = true; btn.textContent = "Escrevendo o dossiê…";
+  try {
+    const c = await api(`/accounts/${id}/case?at=${at()}`);
+    const badge = c.report_source === "ia"
+      ? '<span class="badge ok">✓ escrito pela IA e conferido</span>'
+      : '<span class="badge baixo">modelo pronto (sem IA)</span>';
+    const problems = c.report_problems.length
+      ? `<div class="problems"><b>Por que o texto da IA não foi usado:</b><br>${c.report_problems.map(esc).join("<br>")}</div>` : "";
+    $("case-body").innerHTML = `<div class="row">${badge}</div>${problems}<div class="report">${markdown(c.report)}</div>`;
+  } catch (e) {
+    $("case-body").innerHTML = `<p class="small">${esc(e.message)}</p>`;
+  } finally {
+    btn.disabled = false; btn.textContent = "Gerar dossiê de novo";
+  }
+}
+
+function markdown(text) {
+  const inline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\[(E\d+)\]/g, '<span class="badge baixo">$1</span>');
+  let html = "", list = false;
+  for (const raw of text.split("\n")) {
+    const line = raw.trim();
+    const item = line.match(/^[-*]\s+(.*)/);
+    if (list && !item) { html += "</ul>"; list = false; }
+    if (!line) continue;
+    if (item) { if (!list) { html += "<ul>"; list = true; } html += `<li>${inline(item[1])}</li>`; }
+    else if (/^---+$/.test(line)) html += "<hr>";
+    else if (line.startsWith("## ")) html += `<h2>${inline(line.slice(3))}</h2>`;
+    else if (line.startsWith("# ")) html += `<h1>${inline(line.slice(2))}</h1>`;
+    else html += `<p>${inline(line)}</p>`;
+  }
+  return html + (list ? "</ul>" : "");
+}
+
+(async () => {
+  const health = await api("/health");
+  const start = new Date(String(health.test_from || health.data_end).replace(" ", "T") + "Z");
+  start.setUTCDate(start.getUTCDate() + 7);
+  $("when").value = start.toISOString().slice(0, 16);
+  $("when").onchange = () => { loadQueue(); if (current) openAccount(current); };
+  await loadQueue();
+  const first = document.querySelector(".alert");
+  if (first) openAccount(+first.dataset.id);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,60 @@
+# Infraestrutura local do Sentinela.
+#   docker compose up -d                 -> Postgres, Neo4j, Redis e MLflow
+#   docker compose --profile sim run --rm simulator   -> gera dados em ./data/raw
+#
+# Postgres e Neo4j entram em uso nas fases 3 e 4; já ficam prontos desde a fundação.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-sentinela}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sentinela}
+      POSTGRES_DB: ${POSTGRES_DB:-sentinela}
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-sentinela}"]
+      interval: 5s
+      retries: 10
+
+  neo4j:
+    image: neo4j:5-community
+    environment:
+      NEO4J_AUTH: ${NEO4J_USER:-neo4j}/${NEO4J_PASSWORD:-sentinela123}
+      NEO4J_PLUGINS: '["apoc", "graph-data-science"]'
+      NEO4J_server_memory_heap_max__size: 2G
+    ports: ["7474:7474", "7687:7687"]
+    volumes: [neo4jdata:/data]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:7474 >/dev/null || exit 1"]
+      interval: 10s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v2.17.2
+    command: >
+      mlflow server --host 0.0.0.0 --port 5000
+      --backend-store-uri sqlite:////mlflow/mlflow.db
+      --artifacts-destination /mlflow/artifacts
+    ports: ["5000:5000"]
+    volumes: [mlflowdata:/mlflow]
+
+  simulator:
+    profiles: ["sim"]
+    build: .
+    volumes: ["./data:/app/data"]
+    command: ["--config", "configs/sim_small.yaml", "--out", "data/raw"]
+
+volumes:
+  pgdata:
+  neo4jdata:
+  mlflowdata:

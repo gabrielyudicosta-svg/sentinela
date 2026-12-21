@@ -1,0 +1,11 @@
+# Execução rápida para desenvolvimento: ~5 mil clientes, 90 dias, ~0,5 milhão de transações.
+name: small
+seed: 42
+start_date: 2026-01-01
+days: 90
+
+population:
+  n_customers: 5000
+
+fraud:
+  drift_start_day: 60

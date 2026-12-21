@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+build/
+dist/
+
+# ferramentas
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# dados gerados (reproduzíveis pela semente; não vão para o git)
+data/raw/*
+data/processed/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+mlruns/
+models/
+mlflow.db
+
+# segredos
+.env
+
+# editores e sistema
+.vscode/
+.idea/
+.DS_Store

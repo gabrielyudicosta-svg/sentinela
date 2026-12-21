@@ -1,0 +1,73 @@
+# Execução de referência: ~50 mil clientes, 6 meses, ~10 milhões de transações.
+# Todos os parâmetros abaixo são os valores padrão do código, listados para facilitar ajustes.
+name: default
+seed: 42
+start_date: 2026-01-01
+days: 180
+
+population:
+  n_customers: 50000
+  share_pf: 0.85
+  share_mei: 0.10
+  share_pj: 0.05
+  n_banks: 12
+  second_account_prob: 0.15
+  new_customer_share: 0.03
+  n_contacts: 15
+  n_exchanges: 4
+  family_device_share: 0.02     # aparelho da família ligado a 2-4 contas (falso positivo)
+
+normal:
+  p2p_rate_pf: 0.35            # Pix para amigos e família por dia
+  merchant_rate_pf: 0.45       # compras no comércio por dia
+  bills_per_month_pf: 4.0
+  supplier_rate_pj: 1.2
+  supplier_rate_mei: 0.25
+  employment_rate: 0.65
+  family_pass_through_share: 0.03   # legítimos que parecem conta de passagem
+  activity_sigma: 0.6
+
+fraud:
+  scams_per_day_per_10k: 1.2
+  typology_weights:
+    falsa_central: 0.35
+    falso_parente: 0.35
+    falsa_venda: 0.30
+  fake_store_victims_min: 8
+  fake_store_victims_max: 40
+  med_claim_prob: 0.65
+  claim_delay_median_hours: 6.0
+  claim_blocks_receiver_prob: 0.5
+  drift_start_day: 120          # a partir daqui os golpistas mudam de tática
+
+  rings:
+    rings_per_100k_customers: 60
+    ring_size_min: 8
+    ring_size_max: 30
+    rented_share: 0.35
+    devices_per_ring_min: 2
+    devices_per_ring_max: 5
+    uses_before_burn_min: 3
+    uses_before_burn_max: 15
+    new_own_device_prob: 0.35     # laranja nova movimentada fora da "fazenda"
+    rented_owner_phone_prob: 0.4  # dono da conta alugada repassa no próprio celular
+
+  tactics_before_drift:         # pulverização rápida, em minutos
+    hop_delay_median_min: 4
+    levels_min: 1
+    levels_max: 3
+    splits_min: 1
+    splits_max: 4
+    max_transfer_brl: 50000
+    rented_preference: 0.35
+
+  tactics_after_drift:          # mais lenta, mais níveis e valores abaixo de R$ 1.000
+    hop_delay_median_min: 90
+    hop_delay_sigma: 0.9
+    levels_min: 2
+    levels_max: 5
+    splits_min: 2
+    splits_max: 6
+    commission_max: 0.08
+    max_transfer_brl: 990
+    rented_preference: 0.65
